@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>熱交 工程管理</title>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
+
+  :root {
+    --bg: #f4f2ee;
+    --surface: #ffffff;
+    --border: #d8d5ce;
+    --text: #1a1a1a;
+    --text2: #6b6860;
+    --text3: #a09d96;
+    --red: #cc2200;
+    --red-bg: #fdf0ed;
+    --yellow: #f5c800;
+    --yellow-bg: #fefbe6;
+    --green: #2d7a3a;
+    --green-bg: #edf7ee;
+    --navy: #1a1a2e;
+    --warn: #854F0B;
+    --warn-bg: #fdf3e3;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Noto Sans JP', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  /* ===== HEADER ===== */
+  .app-header {
+    background: var(--navy);
+    color: #fff;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .app-header h1 { font-size: 15px; font-weight: 700; letter-spacing: 0.05em; }
+  .app-header .sub { font-size: 10px; color: rgba(255,255,255,0.5); font-family: 'IBM Plex Mono', monospace; }
+
+  /* ===== TABS ===== */
+  .tabs {
+    display: flex;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 49px;
+    z-index: 99;
+  }
+  .tab-btn {
+    flex: 1;
+    padding: 12px 8px;
+    border: none;
+    background: none;
+    font-size: 13px;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-weight: 500;
+    color: var(--text2);
+    cursor: pointer;
+    border-bottom: 3px solid transparent;
+    transition: all 0.15s;
+  }
+  .tab-btn.active { color: var(--navy); border-bottom-color: var(--navy); }
+
+  /* ===== SCREENS ===== */
+  .screen { display: none; }
+  .screen.active { display: block; }
+
+  /* ===== SCAN SCREEN ===== */
+  .scan-wrap { padding: 14px; max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+
+  .staff-section { background: var(--surface); border-radius: 12px; padding: 12px; border: 1px solid var(--border); }
+  .section-label { font-size: 10px; font-weight: 700; color: var(--text3); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 8px; }
+  .staff-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .staff-btn {
+    padding: 8px 4px;
+    border-radius: 8px;
+    border: 1.5px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 12px;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-weight: 500;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.12s;
+  }
+  .staff-btn.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+  .staff-logged { font-size: 11px; color: var(--green); background: var(--green-bg); padding: 6px 10px; border-radius: 7px; margin-top: 8px; text-align: center; display: none; }
+
+  .qr-section { background: #111; border-radius: 14px; overflow: hidden; position: relative; }
+  #qr-reader { width: 100% !important; border: none !important; }
+  #qr-reader video { border-radius: 0 !important; }
+  .qr-overlay {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    pointer-events: none;
+  }
+  .qr-frame {
+    width: 180px; height: 180px; position: relative;
+  }
+  .qr-frame::before, .qr-frame::after,
+  .qr-frame .c1, .qr-frame .c2 {
+    content: ''; position: absolute;
+    width: 28px; height: 28px;
+    border-color: #4cbb74; border-style: solid;
+  }
+  .qr-frame::before { top: 0; left: 0; border-width: 3px 0 0 3px; border-radius: 4px 0 0 0; }
+  .qr-frame::after  { bottom: 0; right: 0; border-width: 0 3px 3px 0; border-radius: 0 0 4px 0; }
+  .qr-frame .c1 { top: 0; right: 0; border-width: 3px 3px 0 0; border-radius: 0 4px 0 0; }
+  .qr-frame .c2 { bottom: 0; left: 0; border-width: 0 0 3px 3px; border-radius: 0 0 0 4px; }
+  .scan-hint { color: rgba(255,255,255,0.6); font-size: 11px; margin-top: 16px; }
+
+  #qr-start-btn {
+    display: block;
+    width: 100%;
+    padding: 16px;
+    background: #1a1a2e;
+    color: #fff;
+    border: none;
+    font-size: 14px;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-weight: 700;
+    cursor: pointer;
+    letter-spacing: 0.05em;
+  }
+  #qr-start-btn:hover { background: #2a2a4e; }
+
+  /* 製品詳細 */
+  .prod-detail { background: var(--surface); border-radius: 12px; border: 1px solid var(--border); overflow: hidden; display: none; }
+  .prod-header { background: var(--navy); color: #fff; padding: 12px 14px; }
+  .prod-header .client { font-size: 11px; color: rgba(255,255,255,0.6); margin-bottom: 2px; }
+  .prod-header .order { font-size: 15px; font-weight: 700; }
+  .prod-info { padding: 12px 14px; display: grid; grid-template-columns: 80px 1fr; gap: 4px 8px; border-bottom: 1px solid var(--border); }
+  .pi-lbl { font-size: 10px; color: var(--text3); padding: 3px 0; }
+  .pi-val { font-size: 11px; font-weight: 500; padding: 3px 0; }
+  .pi-val.over { color: var(--red); }
+  .pi-val.warn { color: var(--warn); }
+  .pi-val.ok { color: var(--green); }
+
+  .proc-header { padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); }
+  .proc-header-lbl { font-size: 11px; font-weight: 700; color: var(--text2); }
+  .staff-badge { font-size: 10px; background: var(--green-bg); color: var(--green); padding: 3px 10px; border-radius: 20px; }
+  .staff-badge.none { background: var(--red-bg); color: var(--red); }
+
+  .prog-bar-wrap { height: 4px; background: var(--bg); }
+  .prog-bar-fill { height: 4px; background: var(--green); transition: width 0.3s; }
+
+  .proc-list { padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+  .proc-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 12px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+  }
+  .proc-row.done { background: var(--yellow-bg); border-color: #e0b800; }
+  .proc-row.late { background: var(--red-bg); border-color: #e8a090; }
+  .proc-circle {
+    width: 22px; height: 22px; border-radius: 50%;
+    border: 2px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; flex-shrink: 0;
+    background: var(--surface);
+  }
+  .proc-row.done .proc-circle { background: #c4a000; border-color: #c4a000; color: #fff; }
+  .proc-row.late .proc-circle { background: #fff; border-color: var(--red); color: var(--red); }
+  .proc-name { font-size: 12px; flex: 1; }
+  .proc-row.done .proc-name { color: #4a3800; font-weight: 500; }
+  .proc-row.late .proc-name { color: var(--red); font-weight: 500; }
+  .proc-who { font-size: 9px; color: var(--text3); text-align: right; line-height: 1.4; }
+  .proc-row.done .proc-who { color: #9a7800; }
+  .chk-action {
+    padding: 5px 10px; border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    font-size: 11px;
+    font-family: 'Noto Sans JP', sans-serif;
+    cursor: pointer; white-space: nowrap; color: var(--text);
+    flex-shrink: 0;
+  }
+  .proc-row.done .chk-action { background: #c4a000; color: #fff; border-color: #c4a000; }
+  .proc-row.late .chk-action { background: var(--red); color: #fff; border-color: var(--red); }
+
+  .save-area { padding: 12px; }
+  .save-action {
+    width: 100%; padding: 13px;
+    background: var(--navy); color: #fff;
+    border: none; border-radius: 10px;
+    font-size: 14px; font-weight: 700;
+    font-family: 'Noto Sans JP', sans-serif;
+    cursor: pointer; letter-spacing: 0.05em;
+  }
+  .save-action:disabled { opacity: 0.35; cursor: default; }
+  .toast-msg {
+    margin-top: 8px;
+    background: var(--green); color: #fff;
+    padding: 8px 14px; border-radius: 8px;
+    font-size: 12px; text-align: center;
+    display: none;
+  }
+
+  /* ===== DASHBOARD ===== */
+  .dash-wrap { padding: 14px; }
+  .stat-row { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; margin-bottom: 14px; }
+  .stat-box { background: var(--surface); border-radius: 10px; padding: 10px 12px; text-align: center; border: 1px solid var(--border); }
+  .stat-n { font-size: 22px; font-weight: 700; margin-bottom: 2px; font-family: 'IBM Plex Mono', monospace; }
+  .stat-l { font-size: 10px; color: var(--text3); }
+  .stat-box.red .stat-n { color: var(--red); }
+  .stat-box.grn .stat-n { color: var(--green); }
+  .stat-box.orn .stat-n { color: var(--warn); }
+
+  .filters { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+  .f-btn {
+    padding: 5px 12px; border-radius: 20px;
+    border: 1px solid var(--border);
+    background: var(--surface); color: var(--text2);
+    font-size: 11px; font-family: 'Noto Sans JP', sans-serif;
+    cursor: pointer;
+  }
+  .f-btn.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+
+  .tbl-wrap { overflow-x: auto; }
+  .dash-tbl { width: 100%; border-collapse: collapse; font-size: 11px; min-width: 760px; }
+  .dash-tbl th {
+    background: #2a2a2a; color: #fff;
+    padding: 5px 6px; text-align: center;
+    font-weight: 500; white-space: nowrap;
+    border: 1px solid #444;
+  }
+  .dash-tbl th.red { background: var(--red); }
+  .dash-tbl td { border: 1px solid var(--border); padding: 4px 5px; text-align: center; vertical-align: middle; background: var(--surface); }
+  .dash-tbl td.tl { text-align: left; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dc { cursor: pointer; min-height: 30px; }
+  .dc.done { background: var(--yellow); }
+  .dc.late { background: var(--red); }
+  .dc-in { display: flex; flex-direction: column; align-items: center; padding: 3px 2px; gap: 1px; }
+  .dc-chk { font-size: 12px; color: #333; }
+  .dc.late .dc-chk { color: #fff; }
+  .dc-who { font-size: 8px; color: #7a6000; max-width: 46px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dc.late .dc-who { color: #ffcccc; }
+  .pb { height: 5px; background: #eee; border-radius: 3px; margin-top: 1px; }
+  .pbf { height: 5px; border-radius: 3px; background: var(--green); }
+  .pbf.red { background: var(--red); }
+</style>
+</head>
+<body>
+
+<div class="app-header">
+  <div>
+    <div class="app-header h1" style="font-size:15px;font-weight:700;letter-spacing:0.05em;">熱交 工程管理</div>
+    <div class="sub">山科精器 熱交事業部</div>
+  </div>
+  <div style="font-size:10px;color:rgba(255,255,255,0.5);font-family:'IBM Plex Mono',monospace;" id="hdr-time"></div>
+</div>
+
+<div class="tabs">
+  <button class="tab-btn active" onclick="switchTab('scan',this)">📷 現場スキャン</button>
+  <button class="tab-btn" onclick="switchTab('dash',this)">📊 進捗ダッシュボード</button>
+</div>
+
+<!-- ===== SCAN ===== -->
+<div class="screen active" id="screen-scan">
+  <div class="scan-wrap">
+
+    <div class="staff-section">
+      <div class="section-label">担当者</div>
+      <div class="staff-grid" id="staff-grid"></div>
+      <div class="staff-logged" id="staff-logged"></div>
+    </div>
+
+    <div class="qr-section">
+      <button id="qr-start-btn" onclick="startQR()">📷 カメラを起動してQRスキャン</button>
+      <div id="qr-reader" style="display:none;"></div>
+      <div class="qr-overlay" id="qr-overlay" style="display:none;">
+        <div class="qr-frame"><div class="c1"></div><div class="c2"></div></div>
+        <div class="scan-hint">QRコードをフレームに合わせてください</div>
+      </div>
+    </div>
+
+    <div class="prod-detail" id="prod-detail">
+      <div class="prod-header">
+        <div class="client" id="pd-client"></div>
+        <div class="order" id="pd-order"></div>
+      </div>
+      <div class="prod-info" id="pd-info"></div>
+      <div class="proc-header">
+        <div class="proc-header-lbl">工程チェック</div>
+        <div class="staff-badge none" id="proc-staff-badge">担当者未選択</div>
+      </div>
+      <div class="prog-bar-wrap"><div class="prog-bar-fill" id="prog-fill" style="width:0%"></div></div>
+      <div class="proc-list" id="proc-list"></div>
+      <div class="save-area">
+        <button class="save-action" id="save-btn" disabled onclick="saveData()">💾 保存する</button>
+        <div class="toast-msg" id="toast">✓ 保存しました — ダッシュボードに反映されました</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ===== DASHBOARD ===== -->
+<div class="screen" id="screen-dash">
+  <div class="dash-wrap">
+    <div class="stat-row" id="stat-row"></div>
+    <div class="filters">
+      <button class="f-btn active" onclick="setF('all',this)">すべて</button>
+      <button class="f-btn" onclick="setF('near',this)">納期近い順</button>
+      <button class="f-btn" onclick="setF('late',this)">納期超過</button>
+      <button class="f-btn" onclick="setF('done',this)">完了済み</button>
+    </div>
+    <div class="tbl-wrap">
+      <table class="dash-tbl">
+        <thead>
+          <tr>
+            <th rowspan="2" style="width:22px">No</th>
+            <th rowspan="2" class="red" style="min-width:100px">受注No.</th>
+            <th rowspan="2" style="width:36px">客先</th>
+            <th rowspan="2" style="width:36px">製造番号</th>
+            <th rowspan="2" style="width:66px">型式</th>
+            <th rowspan="2" style="width:46px">納期</th>
+            <th rowspan="2" style="width:40px">進捗</th>
+            <th colspan="7" class="red">工程</th>
+          </tr>
+          <tr>
+            <th class="red" style="width:48px">胴体<br>受入</th>
+            <th class="red" style="width:48px">管板<br>バッフル</th>
+            <th class="red" style="width:48px">管束<br>拡管</th>
+            <th class="red" style="width:48px">水室</th>
+            <th class="red" style="width:48px">組立</th>
+            <th class="red" style="width:48px">塗装</th>
+            <th class="red" style="width:48px">出荷</th>
+          </tr>
+        </thead>
+        <tbody id="dash-body"></tbody>
+      </table>
+    </div>
+    <div style="margin-top:10px;display:flex;gap:16px;flex-wrap:wrap;font-size:10px;color:var(--text3);">
+      <span><span style="display:inline-block;width:12px;height:12px;background:#f5c800;border:1px solid #ccc;border-radius:2px;vertical-align:middle;margin-right:4px;"></span>完了（担当者表示）</span>
+      <span><span style="display:inline-block;width:12px;height:12px;background:#cc2200;border:1px solid #ccc;border-radius:2px;vertical-align:middle;margin-right:4px;"></span>期日超過・未完了</span>
+      <span><span style="display:inline-block;width:12px;height:12px;background:#fff;border:1px solid #ccc;border-radius:2px;vertical-align:middle;margin-right:4px;"></span>未着手</span>
+    </div>
+  </div>
+</div>
+
+<script>
+const PROCS = ['胴体受入','管板バッフル','管束拡管','水室','組立','塗装','出荷'];
+const STAFF_LIST = ['田中','鈴木','山田','佐藤'];
+const TODAY = new Date();
+
+const RAW = [
+  {id:'260003',order_no:'HSH2350586-1',client:'常石',model:'DCH2F-10B14',deadline:'2026/05/25'},
+  {id:'260004',order_no:'HSH2350587-1',client:'常石',model:'DCH2F-10B14',deadline:'2026/10/11'},
+  {id:'260005',order_no:'HSH2350794-1',client:'常石',model:'DCH2F-40B18',deadline:'2026/06/12'},
+  {id:'260006',order_no:'HSH2350794-2',client:'常石',model:'VCH1F-259B38',deadline:'2026/06/12'},
+  {id:'260007',order_no:'HSH2350794-3',client:'常石',model:'ECH2F-2.5B8',deadline:'2026/06/12'},
+  {id:'260008',order_no:'HSH2350794-4',client:'常石',model:'SHU2F-88B28L',deadline:'2026/06/12'},
+  {id:'260009',order_no:'HSH2350795-1',client:'常石',model:'DCH2F-40B18',deadline:'2026/11/19'},
+  {id:'260010',order_no:'HSH2350795-2',client:'常石',model:'VCH1F-259B38',deadline:'2026/11/19'},
+  {id:'260011',order_no:'HSH2350795-3',client:'常石',model:'ECH2F-2.5B8',deadline:'2026/11/19'},
+  {id:'260012',order_no:'HSH2350795-4',client:'常石',model:'SHU2F-88B28L',deadline:'2026/11/19'},
+  {id:'260013',order_no:'HSH2350278-1',client:'イング',model:'ECH1F-59.1/20.3B18',deadline:'2026/07/13'},
+  {id:'260022',order_no:'HSH2450081-1',client:'マヤ東',model:'DCH4F-19B16T',deadline:'2026/06/18'},
+  {id:'260023',order_no:'HSH2450082-1',client:'マヤ東',model:'FHH1F-6B10',deadline:'2026/08/07'},
+  {id:'260025',order_no:'HSH2450112-1',client:'内海',model:'DCH2F-6B10',deadline:'2026/05/29'},
+  {id:'260030',order_no:'HSH2450106-1',client:'マヤ東',model:'SHU2F-60B22',deadline:'2026/11/13'},
+  {id:'260033',order_no:'HSH2450158-1',client:'常石',model:'DCH2F-8B12',deadline:'2026/06/05'},
+  {id:'260041',order_no:'HSH2350599-1',client:'イング',model:'ECH4F-24.9B14',deadline:'2026/06/15'},
+  {id:'260045',order_no:'HSH2450331-1',client:'マヤ下',model:'DCH2F-30B16',deadline:'2026/10/23'},
+  {id:'260046',order_no:'HSH2450331-2',client:'マヤ下',model:'SHH2F-85B22',deadline:'2026/10/23'},
+  {id:'260047',order_no:'HSH2450367-1',client:'常石',model:'DCH2F-10B14',deadline:'2026/12/23'},
+  {id:'260049',order_no:'HSH2450443-1',client:'大島',model:'DCH2F-8B12',deadline:'2026/12/10'},
+  {id:'26その他01',order_no:'HSH2350278-2',client:'イング',model:'起動用エゼクタ',deadline:'2026/07/13'},
+  {id:'26その他04',order_no:'HSH2350599-2',client:'イング',model:'起動用エゼクタ',deadline:'2026/06/15'},
+  {id:'26その他06',order_no:'HSH2450277-2',client:'イング',model:'起動用エゼクタ',deadline:'2026/05/27'},
+  {id:'26その他07',order_no:'HSH2550001-2',client:'イング',model:'起動用エゼクタ',deadline:'2026/12/22'},
+];
+
+// localStorage でチェック状態を永続化
+function loadState() {
+  try { return JSON.parse(localStorage.getItem('seikan_procs') || '{}'); } catch(e) { return {}; }
+}
+function saveState() {
+  localStorage.setItem('seikan_procs', JSON.stringify(procState));
+}
+let procState = loadState();
+
+const products = RAW.map(r => {
+  const dl = new Date(r.deadline.replace(/\//g,'-'));
+  const diff = Math.floor((dl - TODAY) / 86400000);
+  if (!procState[r.id]) {
+    procState[r.id] = PROCS.map(() => ({done:false,who:'',at:'',late:diff<0}));
+  }
+  return {...r, deadlineDate:dl, diffDays:diff};
+});
+
+let selectedStaff = '';
+let currentId = null;
+let currentFilter = 'all';
+let qrScanner = null;
+
+// 時計
+setInterval(()=>{
+  const n=new Date();
+  document.getElementById('hdr-time').textContent=
+    n.getFullYear()+'/'+(n.getMonth()+1).toString().padStart(2,'0')+'/'+n.getDate().toString().padStart(2,'0')+' '+
+    n.getHours().toString().padStart(2,'0')+':'+n.getMinutes().toString().padStart(2,'0');
+},1000);
+
+// タブ切替
+function switchTab(name, el) {
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('screen-'+name).classList.add('active');
+  if(name==='dash') renderDash();
+  if(name==='scan' && qrScanner) { try{qrScanner.stop();}catch(e){} qrScanner=null; }
+}
+
+// 担当者
+function initStaff() {
+  document.getElementById('staff-grid').innerHTML = STAFF_LIST.map(s=>
+    `<button class="staff-btn" onclick="selectStaff('${s}')">${s}</button>`
+  ).join('');
+}
+function selectStaff(name) {
+  selectedStaff = name;
+  document.querySelectorAll('.staff-btn').forEach(b=>{
+    b.classList.toggle('active', b.textContent===name);
+  });
+  const el = document.getElementById('staff-logged');
+  el.style.display = 'block';
+  el.textContent = name + ' さんでログイン中';
+  updateProcBadge();
+}
+function updateProcBadge() {
+  const el = document.getElementById('proc-staff-badge');
+  if(selectedStaff) {
+    el.textContent = selectedStaff;
+    el.className = 'staff-badge';
+  } else {
+    el.textContent = '担当者未選択';
+    el.className = 'staff-badge none';
+  }
+}
+
+// QRスキャン
+function startQR() {
+  document.getElementById('qr-start-btn').style.display = 'none';
+  document.getElementById('qr-reader').style.display = 'block';
+  document.getElementById('qr-overlay').style.display = 'flex';
+
+  qrScanner = new Html5Qrcode('qr-reader');
+  qrScanner.start(
+    {facingMode:'environment'},
+    {fps:10, qrbox:{width:200,height:200}},
+    (text) => {
+      qrScanner.stop().then(()=>{
+        qrScanner=null;
+        document.getElementById('qr-reader').style.display='none';
+        document.getElementById('qr-overlay').style.display='none';
+        document.getElementById('qr-start-btn').style.display='block';
+        loadProduct(text.trim());
+      });
+    },
+    ()=>{}
+  ).catch(err=>{
+    alert('カメラの起動に失敗しました。ブラウザの許可設定をご確認ください。\n'+err);
+    document.getElementById('qr-start-btn').style.display='block';
+    document.getElementById('qr-reader').style.display='none';
+  });
+}
+
+// 製品読み込み
+function loadProduct(id) {
+  const p = products.find(x=>x.id===id);
+  if(!p) { alert('製品が見つかりませんでした: '+id); return; }
+  currentId = id;
+
+  document.getElementById('pd-client').textContent = p.client;
+  document.getElementById('pd-order').textContent = p.order_no;
+
+  const dClass = p.diffDays<0?'over':p.diffDays<=14?'warn':'ok';
+  const dLabel = p.diffDays<0?`超過 ${Math.abs(p.diffDays)}日`:`あと ${p.diffDays}日`;
+  document.getElementById('pd-info').innerHTML = `
+    <span class="pi-lbl">受注番号</span><span class="pi-val">${p.order_no}</span>
+    <span class="pi-lbl">客先</span><span class="pi-val">${p.client}</span>
+    <span class="pi-lbl">製造番号</span><span class="pi-val">${p.id}</span>
+    <span class="pi-lbl">型式</span><span class="pi-val" style="font-size:10px;">${p.model}</span>
+    <span class="pi-lbl">納期</span><span class="pi-val ${dClass}">${p.deadline}（${dLabel}）</span>
+  `;
+
+  document.getElementById('prod-detail').style.display = 'block';
+  updateProcBadge();
+  renderProcList(id);
+}
+
+function renderProcList(id) {
+  const procs = procState[id];
+  const done = procs.filter(x=>x.done).length;
+  const pct = Math.round(done/PROCS.length*100);
+  document.getElementById('prog-fill').style.width = pct+'%';
+  document.getElementById('save-btn').disabled = done===0;
+
+  document.getElementById('proc-list').innerHTML = procs.map((pr,i)=>{
+    const cls = pr.done?'done':pr.late?'late':'';
+    const icon = pr.done?'✓':'';
+    const who = pr.done?`<div class="proc-who">${pr.who}<br>${pr.at}</div>`:'';
+    const btnLabel = pr.done?'取消':'チェック';
+    return `<div class="proc-row ${cls}">
+      <div class="proc-circle">${icon}</div>
+      <span class="proc-name">${PROCS[i]}</span>
+      ${who}
+      <button class="chk-action" onclick="toggleProc('${id}',${i})">${btnLabel}</button>
+    </div>`;
+  }).join('');
+}
+
+function toggleProc(id, idx) {
+  if(!selectedStaff){alert('先に担当者を選択してください');return;}
+  const pr = procState[id][idx];
+  if(!pr.done){
+    pr.done=true; pr.who=selectedStaff;
+    const n=new Date();
+    pr.at=n.getHours().toString().padStart(2,'0')+':'+n.getMinutes().toString().padStart(2,'0');
+  } else {pr.done=false;pr.who='';pr.at='';}
+  saveState();
+  renderProcList(id);
+}
+
+function saveData() {
+  saveState();
+  const t=document.getElementById('toast');
+  t.style.display='block';
+  setTimeout(()=>t.style.display='none',2500);
+}
+
+// ダッシュボード
+function setF(f,el){
+  currentFilter=f;
+  document.querySelectorAll('.f-btn').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  renderDash();
+}
+
+function renderDash(){
+  const total=products.length;
+  const comp=products.filter(p=>procState[p.id].every(x=>x.done)).length;
+  const late=products.filter(p=>p.diffDays<0&&!procState[p.id].every(x=>x.done)).length;
+  const doneProc=products.reduce((s,p)=>s+procState[p.id].filter(x=>x.done).length,0);
+  const totalProc=products.length*PROCS.length;
+
+  document.getElementById('stat-row').innerHTML=`
+    <div class="stat-box"><div class="stat-n">${total}</div><div class="stat-l">製品数</div></div>
+    <div class="stat-box grn"><div class="stat-n">${comp}</div><div class="stat-l">完了</div></div>
+    <div class="stat-box red"><div class="stat-n">${late}</div><div class="stat-l">納期超過</div></div>
+    <div class="stat-box orn"><div class="stat-n">${Math.round(doneProc/totalProc*100)}%</div><div class="stat-l">工程完了率</div></div>
+  `;
+
+  let list=[...products];
+  if(currentFilter==='near') list.sort((a,b)=>a.deadlineDate-b.deadlineDate);
+  if(currentFilter==='late') list=list.filter(p=>p.diffDays<0&&!procState[p.id].every(x=>x.done));
+  if(currentFilter==='done') list=list.filter(p=>procState[p.id].every(x=>x.done));
+
+  document.getElementById('dash-body').innerHTML=list.map((p,i)=>{
+    const procs=procState[p.id];
+    const done=procs.filter(x=>x.done).length;
+    const pct=Math.round(done/PROCS.length*100);
+    const isLate=p.diffDays<0&&!procs.every(x=>x.done);
+    const dCol=p.diffDays<0?'color:#cc2200;font-weight:700':p.diffDays<=14?'color:#854F0B;font-weight:500':'';
+    const cells=procs.map((pr,pi)=>{
+      const cls=pr.done?'done':pr.late?'late':'';
+      const chk=pr.done?'<span class="dc-chk">☑</span>':'';
+      const who=pr.done?`<span class="dc-who">${pr.who}</span><span class="dc-who">${pr.at}</span>`
+        :(pr.late?'<span class="dc-who" style="color:#ffaaaa;">遅延</span>':'');
+      return `<td class="dc ${cls}" onclick="dashToggle('${p.id}',${pi})"><div class="dc-in">${chk}${who}</div></td>`;
+    }).join('');
+    return `<tr>
+      <td style="color:#aaa;">${i+1}</td>
+      <td class="tl" style="${isLate?'color:#cc2200;font-weight:700':''}" title="${p.order_no}">${p.order_no}</td>
+      <td style="font-size:10px;">${p.client}</td>
+      <td style="font-size:9px;font-family:'IBM Plex Mono',monospace;">${p.id}</td>
+      <td class="tl" style="font-size:9px;" title="${p.model}">${p.model}</td>
+      <td style="font-size:9px;${dCol};white-space:nowrap;">${p.deadline.slice(5)}</td>
+      <td>
+        <div style="font-size:9px;text-align:right;margin-bottom:1px;">${pct}%</div>
+        <div class="pb"><div class="pbf ${isLate?'red':''}" style="width:${pct}%"></div></div>
+      </td>
+      ${cells}
+    </tr>`;
+  }).join('');
+}
+
+function dashToggle(id,idx){
+  const pr=procState[id][idx];
+  if(!pr.done){
+    pr.done=true;pr.who='管理者';
+    const n=new Date();
+    pr.at=n.getHours().toString().padStart(2,'0')+':'+n.getMinutes().toString().padStart(2,'0');
+  } else {pr.done=false;pr.who='';pr.at='';}
+  saveState();
+  renderDash();
+}
+
+initStaff();
+renderDash();
+</script>
+</body>
+</html>
